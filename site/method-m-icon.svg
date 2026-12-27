@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>The Method</title>
+  <rect width="128" height="128" rx="18" fill="#FFFFFF"/>
+  <g transform="translate(7.7263157895 5.4526315789) scale(1.1368421053)" fill="#0B0B0B">
+    <path d="M2 12H27L60 61V91H38V64L24 46V91H2Z"/>
+    <path d="M44 12H68L97 60V91H75V60Z"/>
+  </g>
+</svg>
