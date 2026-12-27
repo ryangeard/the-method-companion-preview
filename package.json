@@ -1,0 +1,9 @@
+{
+  "name": "the-method-companion-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node api/test.mjs && node --experimental-vm-modules tests/companion.cjs && node --experimental-vm-modules tests/session.cjs"
+  },
+  "devDependencies": { "jsdom": "26.1.0" }
+}

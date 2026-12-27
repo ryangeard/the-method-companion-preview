@@ -1,5 +1,5 @@
 // App files only. Never put account data, scores, scanned pages or PDFs into Cache Storage.
-const name='method-companion-20261227-1';
+const name='method-companion-20261227-2';
 const files=['./','./index.html','./app.js','./classes.js','./common.js','./sheets.js','./tools.js','./fitness.js','./hhd.js','./qr.js','./brand.svg','./anton.ttf','./geist.ttf','./geist-bold.ttf','./pe.webp','./hhd.webp','./method-m-icon.svg','./companion.webmanifest','./apple-touch-icon.png'];
 const urls=new Set(files.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{

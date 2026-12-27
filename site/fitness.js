@@ -1,6 +1,6 @@
 // Course configurations used by both the PE runner and the class result sheet.
 // Range checks are entry limits only. They are not fitness norms or grades.
-const beepCounts = [7,8,8,9,9,10,10,11,11,11,12,12,13,13,13,14,14,15,15,16,16];
+export const beepCounts = [7,8,8,9,9,10,10,11,11,11,12,12,13,13,13,14,14,15,15,16,16];
 const beepSource = 'https://www.ourhealthhb.nz/assets/Uploads/BEEP-TEST-PROTOCOL-UPLOADED.pdf';
 const irSource = 'https://www.theyoyotest.thissportlife.com/table-YYIR1.htm';
 const fitSource = 'https://www.fitbackeurope.eu/en-us/fitness-report/about-testing';
@@ -180,7 +180,7 @@ export function mount(root,ctx){
   }
   function library(){
     reset();
-    paint(back('Practicals','lab')+`<h1>Fitness <span>tests</span></h1>
+    paint(back('PE Lab','lab')+`<h1>Fitness <span>tests</span></h1>
       <div class="mf-columns"><div class="stack">
         <div class="mf-deck stack">
           <span class="eyebrow">Beep test</span>

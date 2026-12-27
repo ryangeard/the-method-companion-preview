@@ -1,4 +1,4 @@
-import {tests,shuttleLabel} from './fitness.js';
+import {tests,shuttleLabel,beepCounts} from './fitness.js';
 import Code from './qr.js';
 
 const api = location.hostname==='localhost'?'http://127.0.0.1:8787/trial':'https://method-companion-trials.onrender.com/trial';
@@ -42,6 +42,30 @@ function download(s,data){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='Method-PE-'+s.code+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
 }
+function matrix(data){
+ const state={verified:'Verified',pending:'For review',returned:'Check score'};
+ return data.people.length?`<table><thead><tr><th scope="col">No.</th>${data.tests.map(test=>`<th scope="col">${lookup(test).name}</th>`).join('')}</tr></thead>
+ <tbody>${data.people.map(p=>`<tr><th scope="row">${p.id}</th>${data.tests.map(test=>{
+  const r=p.results[test];
+  return `<td><button data-cell="${test}-${p.id}" aria-label="Participant ${p.id}, ${lookup(test).name}, ${r?text(test,r.score)+' '+state[r.state]:'Missing'}">${r?text(test,r.score):'—'}<small class="${r?.state||'missing'}">${state[r?.state]||'Missing'}</small></button></td>`
+ }).join('')}</tr>`).join('')}</tbody></table>`:'<div class="padded note">Results appear as participants join.</div>'
+}
+function bindShuttles(form,field){
+ const level=form.querySelector('#classLevel'),shuttle=form.querySelector('#classShuttle');
+ const options=n=>'<option value="">Select</option>'+Array.from({length:n},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+ const summary=()=>form.querySelector('#level').textContent=shuttleLabel(field.valueAsNumber)?shuttleLabel(field.valueAsNumber)+' · '+field.valueAsNumber*20+' m':'Choose a level and shuttle or enter the total.';
+ level.innerHTML=options(beepCounts.length);
+ function sync(){
+   let total=field.valueAsNumber,i=0;
+   while(i<beepCounts.length&&total>beepCounts[i])total-=beepCounts[i++];
+   if(!shuttleLabel(field.valueAsNumber)){level.value='';shuttle.innerHTML=options(0)}
+   else{level.value=i+1;shuttle.innerHTML=options(beepCounts[i]);shuttle.value=total}
+   summary();
+ }
+ level.onchange=()=>{shuttle.innerHTML=options(beepCounts[+level.value-1]||0);field.value='';summary()};
+ shuttle.onchange=()=>{field.value=shuttle.value?beepCounts.slice(0,+level.value-1).reduce((a,b)=>a+b,0)+Number(shuttle.value):'';summary()};
+ field.oninput=sync;sync();
+}
 const styles=`<style>
 .trial{max-width:730px;margin:auto}.trial .pagehead{align-items:center}.trial h1{font-size:clamp(2.1rem,9vw,3.5rem)}.trial .link{flex:none}
 .trial .tests label{display:flex;align-items:center;gap:12px;padding:10px 0;font-size:.96rem;border-bottom:1px solid var(--line)}
@@ -55,6 +79,15 @@ const styles=`<style>
 .trial .metrics b{font-size:1.6rem;letter-spacing:-.04em;display:block}
 .trial .station{margin:12px 0}.trial .btn{padding-inline:10px}.trial .health{display:block;padding:10px 0 0;text-align:center}.trial .tag:empty{display:none}
 .trial .review{display:flex;gap:17px;flex-wrap:wrap}.trial .review button{min-height:37px}
+
+.trial .matrix{background:#fff;border:1px solid var(--line);border-radius:12px;max-height:44vh;overflow:auto}
+.trial table{border-spacing:0;min-width:100%;font-size:.88rem;text-align:center}
+.trial td,.trial th{padding:9px 10px;border-bottom:1px solid var(--line)}
+.trial th{position:sticky;left:0;background:#f2f3ef;z-index:1}
+.trial thead th{left:auto;top:0;z-index:2}.trial thead th:first-child{left:0;z-index:3}
+.trial td{padding:0;min-width:116px}.trial td button{width:100%;padding:10px;min-height:58px;font-weight:650}
+.trial td small{display:block;font-size:.79rem;color:var(--accent)}.trial td .missing{color:var(--dim)}.trial td .verified{color:#116047}
+.trial .entry:focus{outline:3px solid var(--accent);outline-offset:-3px}
 </style>`;
 const button=(cmd,label,cls='btn alt')=>`<button type="button" data-session="${cmd}" class="${cls}">${label}</button>`;
 const warning='Preview only. Use made-up scores and participant numbers. Entries are held temporarily for up to two hours and disappear if the service restarts.';
@@ -85,14 +118,16 @@ export function mount(root,ctx){
   function show(){
     const code=session.code;
     wrap(teacher()?'Class results':'My stations',`<div class="stack">
-      ${teacher()?`<div class="panel invitation stack"><span class="eyebrow">Join with code</span><b class="code">${code}</b><details style="margin:0" ${data.people.length?'':'open'}><summary>Show QR code</summary>${qr(code)}</details><div class="duo">${button('copy','Copy link')}${button('add','Add runner')}</div></div>`:
+      ${teacher()?`<div class="panel invitation stack"><span class="eyebrow">Join with code</span><b class="code">${code}</b><details style="margin:0" ${data.people.length?'':'open'}><summary>Show QR code</summary>${qr(code)}<label class="note">Join link<input id="inviteUrl" readonly aria-label="Join link"></label></details><div class="duo">${button('copy','Copy link')}${button('add','Add runner')}</div></div>`:
       `<div class="panel stack"><span class="eyebrow">Session ${code}</span><h2>Participant ${session.seat}</h2><p class="note">Only your results appear here. Your teacher can review and correct them.</p></div>`}
       <div><div id="stats"></div><span id="sync" class="note health" role="status"></span></div>
+      ${teacher()?'<details style="min-width:0;margin:0"><summary>All station results</summary><p class="note" style="margin-bottom:10px">Select a score to review it. Scroll sideways for more stations.</p><div id="grid" class="matrix" role="region" aria-label="Results by participant" tabindex="0"></div></details>':''}
       <label>Station<select id="station">${data.tests.map((id,i)=>`<option value="${id}" ${active===id?'selected':''}>${i+1}. ${lookup(id).name}</option>`).join('')}</select></label>
       <div id="entries"></div>
       <p class="note">${warning} Scheduled end at ${clock(session.until)}.</p>
       ${teacher()?`<div class="duo">${button('lock','Close entries')}${button('export','Export CSV')}</div>${button('end','End and erase session','link')}`:button('leave','Leave session','link')}
       </div>`);
+    if(teacher()){find('#inviteUrl').value=shareUrl(code);find('#inviteUrl').onclick=e=>e.target.select()}
     draw();
   }
   function draw(){
@@ -101,6 +136,7 @@ export function mount(root,ctx){
     const count=items.filter(r=>r.state==='verified').length;
     find('#stats').innerHTML=teacher()?`<div class="metrics"><span><b>${n}/${data.size}</b>Participants</span><span><b>${items.length}</b>Recorded</span><span><b>${count}</b>Verified</span></div>`:'';
     if(teacher()){
+      find('#grid').innerHTML=matrix(data);
       find('[data-session="lock"]').textContent=data.locked?'Reopen entries':'Close entries';
       find('[data-session="add"]').disabled=data.locked||n>=data.size;
     }
@@ -111,7 +147,7 @@ export function mount(root,ctx){
     ${!teacher()?`<details style="margin:0"><summary>Station instructions</summary><p>${t.setup}</p><ol>${t.steps.map(s=>'<li>'+s+'</li>').join('')}</ol></details>`:''}
     <div class="list">${n?data.people.map(p=>{
       const r=p.results[active],can=teacher()||(!data.locked&&r?.state!=='verified');
-      return `<div class="entry"><div class="row"><b>${teacher()?'No. '+p.id+(p.manual?' · Manual':''):'My result'}</b><span class="tag ${r?.state||''}">${({pending:'For review',verified:'Verified',returned:'Check score'})[r?.state]||'Waiting'}</span></div>
+      return `<div class="entry" tabindex="-1" id="runner-${p.id}"><div class="row"><b>${teacher()?'No. '+p.id+(p.manual?' · Manual':''):'My result'}</b><span class="tag ${r?.state||''}">${({pending:'For review',verified:'Verified',returned:'Check score'})[r?.state]||'Waiting'}</span></div>
         <div class="row"><span>${r?text(active,r.score):'No result yet'}</span>${can?button('edit-'+p.id,r?'Edit':'Enter score','link'):''}</div>
         ${teacher()&&r?`<div class="review">${r.state!=='verified'?button('verify-'+p.id,'Verify','link'):''}${!p.manual&&r.state!=='returned'?button('return-'+p.id,'Return','link'):''}${button('remove-'+p.id,'Remove','link')}</div>`:''}</div>`
     }).join(''):'<p class="padded note">Waiting for participants. Select Add runner for anyone sharing your device.</p>'}</div></div>`;
@@ -119,11 +155,14 @@ export function mount(root,ctx){
   function edit(id){
     const t=lookup(active),r=data.people.find(p=>p.id===id)?.results[active];
     editing={seat:id,test:active,rev:r?.rev||0};
-    find('#entries').innerHTML=`<form id="sendScore" class="panel stack"><h2>Participant ${id}</h2><label>${t.name} · ${t.unit}<input type="number" name="score" step="${t.step}" min="${t.min}" max="${t.max}" value="${r?.score??''}" required inputmode="${t.step<1?'decimal':'numeric'}"></label>
+    find('#entries').innerHTML=`<form id="sendScore" class="panel stack"><h2>Participant ${id}</h2>
+    ${t.id==='beep'?'<p class="note">Last completed shuttle</p><div class="duo"><label>Level<select id="classLevel"></select></label><label>Shuttle<select id="classShuttle"></select></label></div>':''}
+    <label>${t.id==='beep'?'Total completed shuttles':t.name+' · '+t.unit}<input type="number" name="score" step="${t.step}" min="${t.min}" max="${t.max}" value="${r?.score??''}" required inputmode="${t.step<1?'decimal':'numeric'}"></label>
     ${t.id==='beep'?'<output class="note" id="level">Enter total completed shuttles.</output>':''}
     <button class="btn">${teacher()?'Save and verify':'Send to teacher'}</button>${button('cancel','Cancel')}</form>`;
-    const field=find('[name=score]');if(t.id==='beep')field.oninput=()=>find('#level').textContent=shuttleLabel(field.valueAsNumber)||'Enter total completed shuttles.';
-    field.focus()
+    const field=find('[name=score]');
+    if(t.id==='beep'){bindShuttles(find('#sendScore'),field);find('#classLevel').focus()}
+    else field.focus()
   }
   function apply(next){
     if(data&&next.version<data.version)return;
@@ -167,13 +206,25 @@ export function mount(root,ctx){
     }
   }
   function click(e){
+    const target=e.target.closest('[data-cell]')?.dataset.cell;
+    if(target&&teacher()&&!sending){
+      if(editing&&!confirm('Discard this unsaved edit?'))return;
+      const [test,id]=target.split('-');active=test;editing=null;
+      find('#station').value=test;draw();const row=find('#runner-'+id);
+      row?.focus({preventScroll:true});row?.scrollIntoView({block:'center'});return
+    }
     const action=e.target.closest('[data-session]')?.dataset.session;if(!action||sending)return;
     const [act,number]=action.split('-'),seat=Number(number);
     if(act==='create'){setup();window.scrollTo(0,0)}
     if(act==='back')start();
     if(act==='edit')edit(seat);
     if(act==='cancel'){editing=null;draw()}
-    if(act==='copy')navigator.clipboard?.writeText(shareUrl(session.code)).then(()=>ctx.toast('Join link copied')).catch(()=>prompt('Copy this link',shareUrl(session.code)))||prompt('Copy this link',shareUrl(session.code));
+    if(act==='copy'){
+      const input=find('#inviteUrl');input.closest('details').open=true;
+      const manual=()=>{input.focus();input.select();ctx.toast('Select Copy to share this link')};
+      if(!navigator.clipboard?.writeText)manual();
+      else navigator.clipboard.writeText(input.value).then(()=>ctx.toast('Join link copied')).catch(manual)
+    }
     if(act==='run')ctx.open('fitness',{test:active,classRun:true});
     if(act==='export')download(session,data);
     if(act==='lock')command('lock',{locked:!data.locked});

@@ -256,7 +256,7 @@ export function mount(root,ctx){
   }
   function draw(){
     const label=mode?menu[mode][0]:'Practical tools';
-    root.innerHTML=styles+`<div class="pt-tools"><div class="pagehead"><h1 tabindex="-1">${label}</h1>${btn('back',mode?'All tools':'Practicals','link')}</div>`+
+    root.innerHTML=styles+`<div class="pt-tools"><div class="pagehead"><h1 tabindex="-1">${label}</h1>${btn('back',mode?'All tools':'PE Lab','link')}</div>`+
       (({intervals:circuit,teams,stopwatch,observation})[mode]||landing)()+'</div>';
     estimate();
     tick();
